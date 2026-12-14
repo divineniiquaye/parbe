@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@parbe/brand/tokens.css";
+@import "@parbe/brand/base.css";
+
+/* Shared UI components live outside this app: scan them for classes. */
+@source "../../../packages/ui/src";
+@source "../../../packages/brand/src";

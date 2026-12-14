@@ -1,0 +1,53 @@
+# Automated dependency update pull requests. Each ecosystem opens at most two pull requests at a time.
+# Updates wait 14 days after a release (the cooldown), so a bad release is seldom picked up. Minor and patch updates
+# are grouped per ecosystem; majors come as separate pull requests. Commits use the build(deps) prefix, which
+# commitlint accepts. TypeScript major upgrades change the compiler API, so they are proposed by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: build(deps)
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: cargo
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: build(deps)
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: build(deps)
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

@@ -1,0 +1,125 @@
+# One Rust task of CI, called by ci.yml once per task. The task is check (fmt and clippy), test (cargo test
+# against Postgres) or build (the release build of the API). scripts/ci.sh runs the group rust-<task>.
+#
+# Each task has its own kache store (the v3 key includes the task). actions/cache saves a key only once, so
+# parallel jobs that shared one key would keep only the store of whichever job saved first.
+#
+# The free-disk step is skipped for check, which saves its 66-123 s. test and build run it, because they
+# build the full dependency tree; the check task's disk use is reported in the last step.
+# Every task uses mold (RUSTFLAGS below), so the link step is the same in all three.
+# Every action is pinned by full commit SHA, with the tag in a comment.
+name: backend
+
+on:
+  workflow_call:
+    inputs:
+      task:
+        description: "check, test or build"
+        required: true
+        type: string
+
+env:
+  # mise.toml is the config that mise trusts in this checkout. A fresh runner trusts nothing.
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  # Husky would write core.hooksPath into this checkout's .git/config. CI runs no git hooks.
+  HUSKY: "0"
+
+jobs:
+  backend:
+    name: backend ${{ inputs.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: parbe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d parbe"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      # Same database as docker compose, on the service's published port. The DB tests need it.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/parbe
+      DATABASE_URL_UNPOOLED: postgres://postgres:postgres@localhost:5432/parbe
+      # The kache store budget for this job (mise.toml reads it). A full build's store is about
+      # 5.9 GiB locally, so 6 GiB keeps one full working set. The 20 GiB local
+      # default would let one cache entry grow past GitHub's 10 GB cap for the repository.
+      KACHE_MAX_SIZE: 6GiB
+      # CI only: local builds keep their own debug settings. Line tables keep panic backtraces with line numbers,
+      # and they cut codegen and link time for the test binaries, which otherwise carry full debug info.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # mold links faster than the default linker. The runner's gcc is 12 or newer, so -fuse-ld=mold works.
+      RUSTFLAGS: -C link-arg=-fuse-ld=mold
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A hosted runner has about 14 GB free, and the Rust build with the kache store can run out of it. Remove
+      # preinstalled toolchains this job does not use, which frees about 17 GB. Only the test and build tasks need the room.
+      - name: Free disk space on the runner
+        if: inputs.task != 'check'
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          df -h /
+
+      - name: Set up mise (rust, kache)
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.7
+          install: true
+          install_args: rust github:kunobi-ninja/kache
+          cache: true
+
+      - name: Install mold (the linker RUSTFLAGS names)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold
+          mold --version
+
+      - name: Point kache at a cache directory
+        run: echo "KACHE_CACHE_DIR=$RUNNER_TEMP/kache" >> "$GITHUB_ENV"
+
+      # The key includes the mise.toml toolchain pins, so a mise-only Rust bump also changes it. The v3 prefix and
+      # the task name give each task its own store (see the header), kept apart from the v2 store that one job saved
+      # before the split. actions/cache never overwrites an existing key.
+      - name: Cache the kache store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kache
+          key: kache-v3-${{ inputs.task }}-${{ runner.os }}-${{ hashFiles('mise.toml', 'backend/rust-toolchain.toml') }}-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: |
+            kache-v3-${{ inputs.task }}-${{ runner.os }}-${{ hashFiles('mise.toml', 'backend/rust-toolchain.toml') }}-
+
+      # kache enforces KACHE_MAX_SIZE only while its daemon runs. The last step stops the daemon, so the store
+      # is complete when the cache step saves it after the job.
+      - name: Start the kache daemon (enforces KACHE_MAX_SIZE)
+        run: mise run cache:daemon
+
+      - name: Run the rust-${{ inputs.task }} group of scripts/ci.sh
+        run: scripts/ci.sh . rust-${{ inputs.task }}
+
+      # This shows the room left after the task, the sizes of target/ and the kache store, and whether CI is
+      # set (cargo turns incremental compilation off when it is).
+      - name: Report disk and cache sizes
+        if: always()
+        run: |
+          echo "CI=$CI"
+          df -h /
+          du -sh backend/target "$KACHE_CACHE_DIR" 2>/dev/null || true
+
+      # The daemon writes into the store while it runs. Stop it before the save: tar fails on a store that
+      # changes while it is read ("file changed as we read it"). If the stop fails while the daemon still runs,
+      # the save may fail with a warning and leave no new store; the job stays green.
+      - name: Stop the kache daemon (so the store saves whole)
+        if: always()
+        continue-on-error: true
+        run: mise run cache:stop

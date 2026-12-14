@@ -1,0 +1,20 @@
+# API container for Vercel's container runtime. It listens on $PORT when set, else port 80.
+# Both stages stay on Debian bookworm so the glibc versions match.
+
+FROM rust:1.99-bookworm AS build
+WORKDIR /src
+COPY . .
+RUN cargo build --release --locked -p parbe-api -p parbe
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/parbe-api /usr/local/bin/parbe-api
+# Schema migrations are run by hand or by the deploy step, never on API startup.
+COPY --from=build /src/target/release/migrate /usr/local/bin/migrate
+
+ENV PORT=80 \
+    RUST_LOG=info
+EXPOSE 80
+CMD ["parbe-api"]

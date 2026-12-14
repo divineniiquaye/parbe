@@ -1,0 +1,56 @@
+# One JavaScript task of CI, called by ci.yml once per task. The task is check (typecheck, lint, format),
+# test (unit tests) or build (production builds of both apps). scripts/ci.sh runs the group js-<task>, which
+# installs the locked dependencies first, so each parallel job stands alone.
+# Every action is pinned by full commit SHA, with the tag in a comment.
+name: frontend
+
+on:
+  workflow_call:
+    inputs:
+      task:
+        description: "check, test or build"
+        required: true
+        type: string
+
+env:
+  # mise.toml is the config that mise trusts in this checkout. A fresh runner trusts nothing.
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  # A fresh runner gains nothing from pnpm's global virtual store, so CI uses the project store.
+  PNPM_CONFIG_VIRTUAL_STORE_TYPE: project
+  # Husky would write core.hooksPath into this checkout's .git/config. CI runs no git hooks.
+  HUSKY: "0"
+
+jobs:
+  frontend:
+    name: frontend ${{ inputs.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise (node, pnpm)
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.7
+          install: true
+          install_args: node pnpm
+          cache: true
+
+      - name: Find the pnpm store
+        id: pnpm-store
+        working-directory: frontend
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-
+
+      - name: Run the js-${{ inputs.task }} group of scripts/ci.sh
+        run: scripts/ci.sh . js-${{ inputs.task }}

@@ -1,0 +1,30 @@
+/*
+ * Parbe brand base. Light theme only.
+ * No box-shadow anywhere in the system.
+ */
+html {
+  background: var(--color-canvas);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-clay);
+  outline-offset: 2px;
+}
+
+/* Focus on ink surfaces: sandy ring (clay is too dark to see on ink). Mark a surface with data-tone="ink". */
+[data-tone="ink"] :focus-visible {
+  outline-color: var(--color-sandy);
+}
+
+::selection {
+  background: var(--color-sandy);
+  color: var(--color-ink);
+}

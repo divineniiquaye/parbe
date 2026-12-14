@@ -1,0 +1,39 @@
+{
+  "name": "@parbe/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test lib/*.test.ts features/*/*.test.ts",
+    "auth:migrate": "node --env-file-if-exists=.env.local scripts/auth-migrate.mjs",
+    "seed:auth": "node scripts/seed-auth.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "catalog:",
+    "@parbe/auth": "workspace:*",
+    "@parbe/brand": "workspace:*",
+    "@parbe/ui": "workspace:*",
+    "@parbe/validation": "workspace:*",
+    "better-auth": "catalog:",
+    "lucide-react": "catalog:",
+    "next": "catalog:",
+    "pg": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "catalog:",
+    "@types/pg": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "auth": "1.7.29",
+    "tailwindcss": "catalog:"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "@parbe/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test features/*/*.test.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "catalog:",
+    "@parbe/auth": "workspace:*",
+    "@parbe/brand": "workspace:*",
+    "@parbe/ui": "workspace:*",
+    "@parbe/validation": "workspace:*",
+    "better-auth": "catalog:",
+    "lucide-react": "catalog:",
+    "next": "catalog:",
+    "pg": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "tailwindcss": "catalog:"
+  }
+}

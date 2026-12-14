@@ -1,0 +1,23 @@
+# Local Postgres 17 for tests and `cargo run`. Host port 5433 avoids a clash with a local 5432.
+#   DATABASE_URL=postgres://postgres:postgres@localhost:5433/parbe
+name: parbe
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: parbe
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d parbe"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - parbe-pgdata:/var/lib/postgresql/data
+
+volumes:
+  parbe-pgdata:

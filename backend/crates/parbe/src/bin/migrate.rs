@@ -1,0 +1,35 @@
+// CLI binary: stdout and stderr are its interface, not stray debug output.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
+use std::process::ExitCode;
+
+use parbe::config::Config;
+use sqlx::postgres::PgPoolOptions;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let config = Config::from_env();
+    let Some(url) = config.database_url_preferred() else {
+        eprintln!("migrate: set DATABASE_URL_UNPOOLED (or DATABASE_URL) first");
+        return ExitCode::FAILURE;
+    };
+
+    let pool = match PgPoolOptions::new().max_connections(1).connect(url).await {
+        Ok(pool) => pool,
+        Err(err) => {
+            eprintln!("migrate: cannot connect: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match parbe::db::migrate(&pool).await {
+        Ok(()) => {
+            println!("migrate: schema is up to date");
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("migrate: failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}

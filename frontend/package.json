@@ -1,0 +1,29 @@
+{
+  "name": "parbe-frontend",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --check",
+    "format:write": "oxfmt",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "prepare": "cd .. && husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@types/node": "catalog:",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.16.1"
+}

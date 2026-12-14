@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+backend/target/
+.env
+.env.*
+!.env.example
+.vercel/
+.DS_Store
+.idea/
+.vscode/
+mise.local.toml
+# Written by next dev/build (Next 16 agent rules); regenerated, not source.
+frontend/apps/*/AGENTS.md

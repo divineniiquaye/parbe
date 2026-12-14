@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+# Pre-commit: lint-staged for JS/TS/JSON/CSS (oxlint --deny-warnings, oxfmt --check) from frontend/, and cargo fmt --check for staged Rust.
+# Installed by `mise run setup:hooks`; the mise shims run the pinned toolchains, as in CI.
+set -e
+
+root="$(git rev-parse --show-toplevel)"
+
+cd "$root/frontend"
+pnpm exec lint-staged
+
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^backend/.*\.rs$'; then
+  echo "husky - staged Rust found: cargo fmt --all --check"
+  cd "$root/backend"
+  cargo fmt --all --check
+fi

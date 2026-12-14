@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": false,
+  "jsxSingleQuote": false,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "sortImports": {
+    "groups": [
+      "builtin",
+      "external",
+      "internal",
+      ["parent", "sibling", "index"],
+      "style",
+      "unknown"
+    ],
+    "internalPattern": ["@/", "@parbe/"],
+    "newlinesBetween": true,
+    "ignoreCase": true,
+    "order": "asc"
+  },
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/*.md",
+    "pnpm-lock.yaml",
+    "**/.next/**",
+    "**/node_modules/**",
+    "**/.vercel/**",
+    "**/playwright-report/**",
+    "**/test-results/**"
+  ]
+}

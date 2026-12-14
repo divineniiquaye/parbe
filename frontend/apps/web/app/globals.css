@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@superhost/brand/tokens.css";
+@import "@superhost/brand/base.css";
+
+/* Shared UI components live outside this app: scan them for classes. */
+@source "../../../packages/ui/src";
+@source "../../../packages/brand/src";
+
+/* Header links jump to in-page sections: glide there instead, unless the visitor asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/*
+ * Homepage motion (design-tokens.md §6): a 12px rise on mount, and once as a section scrolls into
+ * view. Pure CSS, so the guest page needs no JavaScript for it; reduced motion turns both off.
+ */
+@keyframes rise-in {
+  from {
+    transform: translateY(12px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] {
+    animation: rise-in var(--duration-base) var(--ease-out-quart) both;
+  }
+
+  @supports (animation-timeline: view()) {
+    [data-reveal] {
+      animation: rise-in var(--duration-base) var(--ease-out-quart) both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 50%;
+    }
+  }
+}

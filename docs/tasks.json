@@ -1,0 +1,341 @@
+{
+  "project": "Ebaar Homes (codebase superhost; formerly SuperHost)",
+  "version": "1.2",
+  "generated": "2026-12-13",
+  "workspace": ".",
+  "branch": "main",
+  "rules": "AGENTS.md applies to every task. Work only in the task's paths. Contracts in docs/contracts are frozen. L1-L5 work directly on main (AGENTS.md §5). L6+ tasks: one branch + PR each, Conventional Commits, fresh Opus 5.5 review, orchestrator squash-merges (AGENTS.md §9). L10 (EB-*): Ebaar Homes pivot, development-plan.md §13; a task may edit the contracts listed in its paths only with orchestrator approval on the PR. L11 (GE-*): guest engagement, development-plan.md §14; only GE-02 adds migrations; shared append-only lists and file ordering in development-plan.md §14.11; a task may edit contracts only when its paths list them, with orchestrator approval on the PR. L13 (NT-*): notifications, integrations and phone input, development-plan.md §16; only NT-02 adds migrations (0021, 0022); every send goes through routing::plan and dispatch; shared append-only lists and file ordering in development-plan.md §16.14.",
+  "lanes": {
+    "L1": {
+      "name": "Frontend foundation + brand + web",
+      "agent": "haiku",
+      "starts": "G0"
+    },
+    "L2": {
+      "name": "Rust backend",
+      "agent": "haiku",
+      "starts": "G0"
+    },
+    "L3": {
+      "name": "Admin portal",
+      "agent": "haiku",
+      "starts": "after FE-01..FE-05"
+    },
+    "L4": {
+      "name": "Review",
+      "agent": "opus",
+      "starts": "as tasks reach review"
+    },
+    "L5": {
+      "name": "Deploy",
+      "agent": "orchestrator",
+      "starts": "G3"
+    },
+    "L6": {
+      "name": "Tooling & quality gates",
+      "agent": "haiku-5.5 xhigh",
+      "starts": "after DP-04 (G4); branch + PR (AGENTS.md §9)"
+    },
+    "L7": {
+      "name": "PR workflow",
+      "agent": "haiku-5.5 xhigh; orchestrator for branch protection and merges",
+      "starts": "after DP-04 (G4)"
+    },
+    "L8": {
+      "name": "Quality & ops increments",
+      "agent": "haiku-5.5 xhigh",
+      "starts": "G6 (PR-02 done)"
+    },
+    "L9": {
+      "name": "Product increments",
+      "agent": "haiku-5.5 xhigh",
+      "starts": "G6 + QA-01"
+    },
+    "L10": {
+      "name": "Ebaar Homes pivot",
+      "agent": "haiku-5.5 xhigh; orchestrator for EB-16",
+      "starts": "after PR-02 (G6); branch + PR (AGENTS.md §9); plan development-plan.md §13"
+    },
+    "L11": {
+      "name": "Guest engagement",
+      "agent": "haiku-5.5 xhigh; orchestrator for GE-24",
+      "starts": "after GE-00 merges; branch + PR (AGENTS.md §9); plan development-plan.md §14; waves in §14.11, at most 4 open PRs"
+    },
+    "L12": {
+      "name": "Admin and account UI fixes",
+      "agent": "haiku-5.5 xhigh; opus medium review",
+      "starts": "now; branch + PR (AGENTS.md §9); at most 4 open PRs"
+    },
+    "L13": {
+      "name": "Notifications, integrations and phone input",
+      "agent": "haiku-5.5 xhigh; opus medium review; orchestrator for NT-16",
+      "starts": "after NT-00 merges; branch + PR (AGENTS.md §9); plan development-plan.md §16; waves in §16.14, at most 4 open PRs"
+    },
+    "L14": {
+      "name": "Admin operations, finance and utilities",
+      "agent": "haiku-5.5 xhigh; opus medium review; orchestrator for FN-00 and FN-09",
+      "starts": "after FN-00 merges; branch + PR (AGENTS.md §9); plan development-plan.md §17; waves in §17.2, at most 4 open PRs"
+    },
+    "PR-review": {
+      "name": "Per-PR review from L6 on",
+      "agent": "opus-5.5 medium, fresh run per head SHA",
+      "starts": "per PR"
+    }
+  },
+  "gates": {
+    "G0": "Contracts, plan and tasks committed",
+    "G1": "FE-01..FE-06 and BE-01..BE-05 done; pnpm build + cargo test green",
+    "G2": "All L1, L2, L3 tasks done locally",
+    "G3": "RV-01..RV-05 PASS with no open BLOCKER",
+    "G4": "DP-01..DP-04 done; demo script passes on production",
+    "G5": "TQ-01..TQ-10 merged; mise.toml is the single entry point (local == CI); kache and the pnpm store reuse work in a second worktree; repo fmt/lint clean; hooks active; scripts/ci.sh and GitHub Actions ci green on main",
+    "G6": "PR-01, PR-02 done; main protected; first PR merged through review",
+    "G7": "Each QA/OP/NX task merged with green CI + PASS and redeployed by the orchestrator; demo script still passes",
+    "G8": "EB-01..EB-18 merged and deployed; development-plan.md §13.9 demo passes locally/preview and §13.8 step 9 smoke passes on production",
+    "G9": "GE-01..GE-23 merged; development-plan.md §14.9 passes locally; GE-24 steps pass on production",
+    "G10": "NT-01..NT-15 merged; development-plan.md §16.12 passes locally; NT-16 steps 4–8 pass on production"
+  },
+  "tasks": [
+    {
+      "id": "QA-01",
+      "lane": "L8",
+      "title": "E2E smoke tests with Playwright",
+      "branch": "feat/ci-e2e-smoke",
+      "paths": [
+        "frontend/playwright.config.ts",
+        "frontend/e2e/**",
+        "frontend/package.json",
+        "frontend/pnpm-lock.yaml",
+        ".github/workflows/ci.yml",
+        "scripts/ci.sh",
+        "docs/status/L8.md",
+        "docs/status/requests-L8.md"
+      ],
+      "depends_on": [
+        "PR-02"
+      ],
+      "contracts": [
+        "development-plan.md §10, §3.3",
+        "AGENTS.md §9"
+      ],
+      "acceptance": [
+        "@playwright/test 1.65.0 pinned; script e2e = playwright test; Chromium only",
+        "Specs cover demo script §10 steps 2–8 against a local stack (api :8080, admin :3001, web :3000, seeded): sign-in as demo, dashboard tiles, vault reveal, overlap refusal on calendar, iCal export is valid text/calendar, check-out creates a turnover, cleaner sees only own tasks, maintenance resolves a ticket; each spec is independent and re-runnable on a reseeded DB",
+        "Viewport projects 360 px and 1440 px assert no horizontal scroll on dashboard and homepage",
+        "Mode E2E_BASE_URL=<production admin> runs only read-only specs (sign-in as demo, dashboard renders, /health ok) — the orchestrator's post-deploy smoke",
+        "CI job e2e on pull_request: builds and starts api + admin + web against the postgres service, runs migrate + auth:migrate + seed:auth + seed, then pnpm e2e; uploads the HTML report as an artifact on failure; added to required checks by the orchestrator after 5 green runs",
+        "Request to orchestrator for .gitignore entries playwright-report/ and test-results/",
+        "PR title test(admin): add playwright e2e smoke (QA-01); reviewed PASS"
+      ]
+    },
+    {
+      "id": "OP-01",
+      "lane": "L8",
+      "title": "Observability: request ids, structured logs, version, web analytics",
+      "branch": "feat/api-observability",
+      "paths": [
+        "backend/crates/api/src/**",
+        "backend/crates/superhost/src/**",
+        "backend/crates/api/tests/**",
+        "frontend/apps/admin/lib/api.ts",
+        "frontend/apps/web/app/layout.tsx",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "docs/contracts/api.md",
+        "docs/status/L8.md"
+      ],
+      "depends_on": [
+        "PR-02"
+      ],
+      "contracts": [
+        "development-plan.md §5, §8, §3.3",
+        "api.md (amend: X-Request-Id, /health version)",
+        "AGENTS.md §9"
+      ],
+      "acceptance": [
+        "API accepts or generates X-Request-Id (UUID v4), returns it on every response and includes requestId in error envelope details; contract amendment in this PR",
+        "One JSON log line per request: requestId, method, route template (not raw path), status, latencyMs, orgId when known; never Authorization, cookies, wifiPassword, doorCode, iCal URLs with tokens or export tokens — a test asserts redaction",
+        "GET /health adds version (CARGO_PKG_VERSION) and commit (VERCEL_GIT_COMMIT_SHA if set)",
+        "admin lib/api.ts sends a per-request X-Request-Id and includes it in ApiError and server logs",
+        "web: @vercel/analytics 2.0.1 and @vercel/speed-insights 2.1.0 mounted in the root layout; admin gets none",
+        "PR title feat(api): request ids, structured logs and analytics (OP-01); reviewed PASS"
+      ]
+    },
+    {
+      "id": "OP-02",
+      "lane": "L8",
+      "title": "Automated dependency update PRs with cooldown",
+      "branch": "chore/deps-dependabot",
+      "paths": [
+        ".github/dependabot.yml",
+        "docs/status/L8.md"
+      ],
+      "depends_on": [
+        "PR-02"
+      ],
+      "contracts": [
+        "AGENTS.md §9",
+        "development-plan.md §3"
+      ],
+      "acceptance": [
+        "Ecosystems: npm (directory /frontend), cargo (/backend), github-actions (/); weekly; cooldown default-days 14; grouped minor+patch per ecosystem; majors separate; open-pull-requests-limit 2 per ecosystem (counts toward the 4-PR cap)",
+        "Commit messages prefixed build(deps) so commitlint passes; ignores typescript >= 6 (plan pin)",
+        "Every update PR goes through CI + fresh Opus review; merging a bump also updates development-plan.md §3 via an orchestrator follow-up",
+        "PR title ci: add dependabot config (OP-02); reviewed PASS"
+      ]
+    },
+    {
+      "id": "NX-02",
+      "lane": "L9",
+      "title": "Scheduled iCal auto-sync via Vercel Schedules",
+      "branch": "feat/backend-ical-autosync",
+      "paths": [
+        "backend/crates/superhost/src/features/ical/**",
+        "backend/crates/superhost/src/router.rs",
+        "backend/crates/superhost/src/config.rs",
+        "backend/crates/superhost/migrations/0010_*.sql",
+        "backend/crates/superhost/tests/ical.rs",
+        "backend/.env.example",
+        "frontend/apps/admin/app/api/cron/ical-sync/route.ts",
+        "frontend/apps/admin/vercel.json",
+        "frontend/apps/admin/lib/env.ts",
+        "frontend/apps/admin/.env.example",
+        "docs/contracts/api.md",
+        "docs/contracts/data-model.md",
+        "docs/status/L9.md"
+      ],
+      "depends_on": [
+        "EB-03",
+        "PR-02",
+        "QA-01"
+      ],
+      "contracts": [
+        "api.md (amend: internal sync endpoint)",
+        "data-model.md (amend: system audit actor, last sync fields if missing)",
+        "vercel:vercel-schedules skill for the schedule config format",
+        "AGENTS.md §9"
+      ],
+      "acceptance": [
+        "Rust POST /internal/ical/sync-due, auth = Bearer INTERNAL_SERVICE_TOKEN (the one internal token name, shared with /internal/otp) compared in constant time (no JWT, no X-Org-Id); 401 otherwise; not under /v1",
+        "Syncs at most 25 active listings with an import URL whose last sync is older than 3 h, oldest first, across orgs, reusing the BE-11 guarded fetch and per-listing transaction; one listing's failure never stops the batch; returns { attempted, succeeded, failed }",
+        "Audit rows written with a system actor (contract amendment), one ical.sync row per listing",
+        "admin app/api/cron/ical-sync/route.ts verifies CRON_SECRET from the scheduler, then calls the Rust endpoint server-to-server; scheduled hourly on superhost-admin via Vercel Schedules (config format checked against current Vercel docs)",
+        "Listing detail shows 'Auto-sync hourly · last synced <time>'; manual Sync now unchanged",
+        "Tests: wrong/missing token 401, batch limit, stale-only selection, failure isolation, audit actor; secrets added to .env.example with empty values; orchestrator sets them in Vercel",
+        "PR title feat(backend): scheduled ical sync (NX-02); reviewed PASS"
+      ],
+      "note": "Migration renumbered after L10 (0007-0009 are EB-03). Also syncs listings of the storefront org only."
+    },
+    {
+      "id": "NX-04",
+      "lane": "L9",
+      "title": "Owner reports: occupancy and stays with CSV export",
+      "branch": "feat/admin-owner-reports",
+      "paths": [
+        "backend/crates/superhost/src/features/reports/**",
+        "backend/crates/superhost/src/router.rs",
+        "backend/crates/superhost/tests/reports.rs",
+        "frontend/packages/validation/src/reports.ts",
+        "frontend/packages/validation/src/index.ts",
+        "frontend/apps/admin/app/(app)/reports/**",
+        "frontend/apps/admin/app/api/reports/export/route.ts",
+        "frontend/apps/admin/features/reports/**",
+        "frontend/apps/admin/features/shell/**",
+        "docs/contracts/api.md",
+        "docs/status/L9.md"
+      ],
+      "depends_on": [
+        "EB-11",
+        "PR-02",
+        "QA-01"
+      ],
+      "contracts": [
+        "api.md (amend: /v1/reports)",
+        "data-model.md §7 (owner/manager only)",
+        "AGENTS.md §9"
+      ],
+      "acceptance": [
+        "GET /v1/reports/occupancy?from&to&propertyId: per property per month nights booked, nights blocked, nights available, occupancy %, stays count, gross in minor units by channel; range ≤ 366 days; owner/manager only (cleaner/maintenance 403); other org 404",
+        "GET /v1/reports/stays?from&to&propertyId&format=csv|json: one row per stay; CSV RFC 4180 with header, formula-injection-safe (cells starting = + - @ prefixed with ')",
+        "Numbers hand-checked against a fixture with a stay crossing a month boundary and a block",
+        "Admin /reports page (nav for owner/manager): month range picker, property filter, table, Download CSV via a server route that streams the Rust response (browser never calls Rust); empty/loading/error/forbidden states",
+        "E2E spec: demo downloads a CSV with the expected header",
+        "PR title feat(admin): owner reports and csv export (NX-04); reviewed PASS"
+      ],
+      "note": "Re-scoped by the Ebaar pivot: internal occupancy and stays reports for Ebaar staff (no third-party owners); website bookings count under channel direct."
+    },
+    {
+      "id": "NX-05",
+      "lane": "L9",
+      "title": "In-app notifications",
+      "branch": "feat/admin-notifications",
+      "paths": [
+        "backend/crates/superhost/src/features/notifications/**",
+        "backend/crates/superhost/src/features/cleaning/service.rs",
+        "backend/crates/superhost/src/features/maintenance/service.rs",
+        "backend/crates/superhost/src/features/ical/service.rs",
+        "backend/crates/superhost/src/router.rs",
+        "backend/crates/superhost/migrations/0011_*.sql",
+        "backend/crates/superhost/tests/notifications.rs",
+        "frontend/packages/validation/src/notifications.ts",
+        "frontend/packages/validation/src/index.ts",
+        "frontend/apps/admin/features/notifications/**",
+        "frontend/apps/admin/features/shell/**",
+        "docs/contracts/api.md",
+        "docs/contracts/data-model.md",
+        "docs/status/L9.md"
+      ],
+      "depends_on": [
+        "EB-11",
+        "PR-02",
+        "QA-01"
+      ],
+      "contracts": [
+        "api.md + data-model.md (amend: notifications)",
+        "AGENTS.md §9"
+      ],
+      "acceptance": [
+        "app.notifications (org_id, user_id, kind, entity, entity_id, title, read_at, created_at) written in the same transaction as the event via notifications::service (cross-feature service call only)",
+        "Kinds: cleaning.assigned, ticket.assigned, ticket.commented (reporter + assignee, not the author), ical.sync_conflict (owners/managers); no secrets in titles",
+        "GET /v1/notifications (own only, cursor paged, unread count) and POST /v1/notifications/read { ids | all }; another user's notification 404",
+        "Admin shell bell with unread count (44 px target, aria-live polite count), list sheet, mark all read; links to the entity",
+        "Tests: recipient rules per kind, org scoping, own-only read",
+        "PR title feat(admin): in-app notifications (NX-05); reviewed PASS"
+      ],
+      "note": "Migration renumbered after L10. Adds kind booking.requested for owners/managers alongside the EB-06 emails."
+    },
+    {
+      "id": "GE-24",
+      "lane": "L11",
+      "title": "Production rollout of guest engagement (orchestrator)",
+      "branch": "chore/infra-engagement-rollout",
+      "wave": 8,
+      "paths": [
+        "docs/status/L5.md",
+        "docs/status/L11.md"
+      ],
+      "depends_on": [
+        "GE-21",
+        "GE-22",
+        "GE-23",
+        "GE-25",
+        "GE-26"
+      ],
+      "contracts": [
+        "development-plan.md §14.5, §14.8",
+        "providers.md §9",
+        "AGENTS.md §7 (orchestrator only)",
+        "AGENTS.md §9, §8 L11",
+        "development-plan.md §14.11 (shared files)"
+      ],
+      "acceptance": [
+        "Orchestrator only (SUPERHOST_ORCHESTRATOR=1): env vars of §14.5 set on api and web (WEB_SERVICE_TOKEN identical, never NEXT_PUBLIC); Neon branch pre-engagement-<YYYYMMDD> recorded",
+        "mise run migrate:production applies 0018 then 0019; deploy api → admin → web",
+        "Team plan recorded as Pro; /health shows cron, webServiceToken and chatSocket configured; the engagement-tick schedule is listed and job_leases shows ok runs within 10 minutes (else the providers.md §9 fallbacks in order: legacy crons, then the admin project); WebSocket upgrade from https://ebaarhomes.com gives a ready frame and another origin is refused (else unset CHAT_SOCKET_URL and record it)",
+        "A GHS 1 test-mode refund made in the Paystack dashboard appears on the reservation's read-only Payments card and reaches REFUNDED; development-plan §14.9 smoke on production with a test guest; docs/status/L11.md records dates, deploy ids and results",
+        "docs/status/L11.md records the count of 429 new-conversation refusals after the first week of traffic (shared mobile IPs can hit the 10-per-hour client limit); raise it by a follow-up card if real visitors are refused",
+        "PR title chore(infra): roll out guest engagement (GE-24); local/ci success on the head; fresh Opus 5.5 (medium) review VERDICT: PASS naming the full head SHA"
+      ]
+    }
+  ]
+}

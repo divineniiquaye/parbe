@@ -1,0 +1,41 @@
+{
+  "name": "@superhost/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test lib/*.test.ts features/*/*.test.ts",
+    "auth:migrate": "node --env-file-if-exists=.env.local scripts/auth-migrate.mjs",
+    "seed:auth": "node scripts/seed-auth.ts",
+    "remove-legacy-users": "node scripts/remove-legacy-users.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "catalog:",
+    "@superhost/auth": "workspace:*",
+    "@superhost/brand": "workspace:*",
+    "@superhost/ui": "workspace:*",
+    "@superhost/validation": "workspace:*",
+    "@vercel/blob": "2.9.0",
+    "better-auth": "catalog:",
+    "lucide-react": "catalog:",
+    "next": "catalog:",
+    "pg": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "catalog:",
+    "@types/pg": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "auth": "1.7.29",
+    "tailwindcss": "catalog:"
+  }
+}

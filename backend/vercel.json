@@ -1,0 +1,10 @@
+{
+  "framework": "container",
+  "schedules": {
+    "engagement-tick": {
+      "schedule": "*/5 * * * *",
+      "path": "/internal/cron/tick",
+      "requestMethod": "GET"
+    }
+  }
+}

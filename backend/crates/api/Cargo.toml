@@ -1,0 +1,33 @@
+[package]
+name = "superhost-api"
+description = "SuperHost HTTP API binary (Axum). Composes the superhost router."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "superhost-api"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+serde_json.workspace = true
+superhost.workspace = true
+superhost-domain.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+tower = { workspace = true, features = ["util"] }
+
+[lints]
+workspace = true

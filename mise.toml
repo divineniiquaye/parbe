@@ -1,0 +1,246 @@
+# Single entry point for toolchains and tasks, locally and in CI: `mise run <task>` (AGENTS.md §3, §9).
+# Once per worktree: mise trust && mise install && mise run install && mise run setup:hooks
+min_version = "2026.11.7"
+
+[tools]
+node = "26.13.1"
+pnpm = "12.16.1"
+rust = { version = "1.99.1", profile = "minimal", components = "rustfmt,clippy" }
+# Rust compiler cache. Ships both `kache` and `kache-engine` (v2 split engine).
+"github:kunobi-ninja/kache" = "2.1.1"
+
+# kache wraps rustc, so worktrees and CI restore matching outputs. Never run `kache init`. One target/ per worktree; never set CARGO_TARGET_DIR.
+[env]
+RUSTC_WRAPPER = "kache"
+# KACHE_MAX_SIZE: a value already set in the environment (CI) overrides this default.
+KACHE_MAX_SIZE = "{{ get_env(name='KACHE_MAX_SIZE', default='20GiB') }}"
+
+# Guards: each guarded task runs scripts/guard.sh as the first command of its own `run`, never through `depends`.
+# Local tasks accept only a loopback DATABASE_URL; ORCHESTRATOR ONLY tasks refuse unless SUPERHOST_ORCHESTRATOR=1.
+# The .env.local files are never read by these tasks: they hold production values in the main checkout.
+
+# Install and hooks
+[tasks.install]
+description = "Install the locked frontend dependency graph (pnpm install --frozen-lockfile)"
+dir = "{{config_root}}/frontend"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."install:update"]
+description = "Install frontend dependencies and rewrite the lockfile (only when a pin changes)"
+dir = "{{config_root}}/frontend"
+run = "pnpm install"
+
+[tasks."setup:hooks"]
+description = "Install the git hooks (husky sets core.hooksPath to .husky/_ for this checkout). Idempotent; run after mise run install"
+dir = "{{config_root}}"
+run = [
+  "test -x frontend/node_modules/.bin/husky || { echo 'setup:hooks: run mise run install first' >&2; exit 1; }",
+  "frontend/node_modules/.bin/husky",
+]
+
+# Checks, tests and builds
+[tasks."check:backend"]
+description = "Rust format check and clippy with warnings as errors"
+dir = "{{config_root}}/backend"
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --locked --workspace --all-targets -- -D warnings",
+]
+
+[tasks."check:frontend"]
+description = "Typecheck, lint (warnings are errors) and format check for the frontend workspace"
+dir = "{{config_root}}/frontend"
+run = ["pnpm typecheck", "pnpm lint", "pnpm format"]
+
+[tasks.check]
+description = "Every static check (backend and frontend)"
+depends = ["check:backend", "check:frontend"]
+
+[tasks."test:backend"]
+description = "Rust tests against the local Postgres (DB tests must run, not skip)"
+dir = "{{config_root}}/backend"
+env = { DATABASE_URL = "{{ get_env(name='DATABASE_URL', default='postgres://postgres:postgres@localhost:5433/superhost') }}", DATABASE_URL_UNPOOLED = "{{ get_env(name='DATABASE_URL_UNPOOLED', default='postgres://postgres:postgres@localhost:5433/superhost') }}" }
+run = [
+  "{{config_root}}/scripts/guard.sh local-db",
+  "cargo test --locked --workspace",
+]
+
+[tasks."test:frontend"]
+description = "Frontend unit tests (ui, validation, admin)"
+dir = "{{config_root}}/frontend"
+run = "pnpm test"
+
+[tasks.test]
+description = "Every test suite"
+depends = ["test:backend", "test:frontend"]
+
+[tasks."test:tooling"]
+description = "Guard, worktree-removal, merge-gate and pre-push regression checks (scripts/test-tooling.sh). Stubs vercel and gh; never deploys or merges. Not in ci"
+run = "scripts/test-tooling.sh"
+
+[tasks."build:backend"]
+description = "Release build of the API binary"
+dir = "{{config_root}}/backend"
+run = "cargo build --locked --release -p superhost-api"
+
+[tasks."build:frontend"]
+description = "Production build of every frontend app"
+dir = "{{config_root}}/frontend"
+run = "pnpm build"
+
+[tasks.build]
+description = "Every production build"
+depends = ["build:backend", "build:frontend"]
+
+# ORCHESTRATOR ONLY (PR-02): the merge gate, since branch protection is unavailable. Refuses without SUPERHOST_ORCHESTRATOR=1, even for --dry-run.
+[tasks."pr:merge"]
+description = "ORCHESTRATOR ONLY (PR-02): squash-merge a PR through the merge gate: mise run pr:merge -- <pr-number> [--dry-run]"
+run = [
+  "{{config_root}}/scripts/guard.sh orchestrator",
+  "{{config_root}}/scripts/merge.sh",
+]
+
+# Local development (loopback database only; dev:web and dev:admin read their Next.js .env files)
+[tasks."db:up"]
+description = "Start local Postgres 17 on 127.0.0.1:5433 (backend/compose.yaml)"
+run = "docker compose -f backend/compose.yaml up -d --wait"
+
+[tasks."db:down"]
+description = "Stop the local Postgres container (keeps its data volume)"
+run = "docker compose -f backend/compose.yaml down"
+
+[tasks."dev:api"]
+description = "Run the Rust API on :8080 against the local Postgres (run db:up and migrate:local first)"
+dir = "{{config_root}}/backend"
+env = { DATABASE_URL = "{{ get_env(name='DATABASE_URL', default='postgres://postgres:postgres@localhost:5433/superhost') }}", DATABASE_URL_UNPOOLED = "{{ get_env(name='DATABASE_URL_UNPOOLED', default='postgres://postgres:postgres@localhost:5433/superhost') }}", BETTER_AUTH_JWKS_URL = "{{ get_env(name='BETTER_AUTH_JWKS_URL', default='http://localhost:3001/api/auth/jwks') }}", BETTER_AUTH_ISSUER = "{{ get_env(name='BETTER_AUTH_ISSUER', default='http://localhost:3001') }}", BETTER_AUTH_AUDIENCE = "{{ get_env(name='BETTER_AUTH_AUDIENCE', default='http://localhost:3001') }}", API_CORS_ORIGINS = "{{ get_env(name='API_CORS_ORIGINS', default='http://localhost:3000,http://localhost:3001') }}", APP_ENV = "{{ get_env(name='APP_ENV', default='development') }}", WEB_URL = "{{ get_env(name='WEB_URL', default='http://localhost:3000') }}", ADMIN_URL = "{{ get_env(name='ADMIN_URL', default='http://localhost:3001') }}", INTERNAL_SERVICE_TOKEN = "{{ get_env(name='INTERNAL_SERVICE_TOKEN', default='local-internal-service-token-0123456789abcdef') }}", APP_ENCRYPTION_KEY = "{{ get_env(name='APP_ENCRYPTION_KEY', default='bG9jYWwtZGV2LW9ubHktZW5jcnlwdGlvbi1rZXkhISE=') }}", CRON_SECRET = "{{ get_env(name='CRON_SECRET', default='local-dev-cron-secret-0123456789abcdef') }}", WEB_SERVICE_TOKEN = "{{ get_env(name='WEB_SERVICE_TOKEN', default='local-dev-web-service-token-0123456789') }}", CHAT_SOCKET_URL = "{{ get_env(name='CHAT_SOCKET_URL', default='ws://localhost:8080/v1/chat/socket') }}", CHAT_ALLOWED_ORIGINS = "{{ get_env(name='CHAT_ALLOWED_ORIGINS', default='http://localhost:3000,http://localhost:3001') }}" }
+run = [
+  "{{config_root}}/scripts/guard.sh local-db",
+  "cargo run --locked -p superhost-api",
+]
+
+[tasks."dev:web"]
+description = "Marketing site on :3000 (reads apps/web .env files)"
+dir = "{{config_root}}/frontend"
+# WEB_SERVICE_TOKEN: server-to-server token for the API (`api.md` §21.2). Same local-only value as dev:api; never NEXT_PUBLIC_*.
+env = { WEB_SERVICE_TOKEN = "{{ get_env(name='WEB_SERVICE_TOKEN', default='local-dev-web-service-token-0123456789') }}" }
+run = "pnpm --filter @superhost/web dev"
+
+[tasks."cron:tick"]
+description = "Trigger GET /internal/cron/tick on the local API with the local CRON_SECRET from dev:api"
+env = { CRON_SECRET = "{{ get_env(name='CRON_SECRET', default='local-dev-cron-secret-0123456789abcdef') }}" }
+run = "curl -fsS -H \"Authorization: Bearer $CRON_SECRET\" http://localhost:8080/internal/cron/tick"
+
+[tasks."dev:admin"]
+description = "Host portal on :3001 (reads apps/admin .env files)"
+dir = "{{config_root}}/frontend"
+run = "pnpm --filter @superhost/admin dev"
+
+[tasks."migrate:local"]
+description = "Apply the Rust schema migrations, then the Better Auth tables, to the local database"
+env = { DATABASE_URL = "{{ get_env(name='DATABASE_URL', default='postgres://postgres:postgres@localhost:5433/superhost') }}", DATABASE_URL_UNPOOLED = "{{ get_env(name='DATABASE_URL_UNPOOLED', default='postgres://postgres:postgres@localhost:5433/superhost') }}" }
+run = [
+  "{{config_root}}/scripts/guard.sh local-db",
+  "cargo run --locked --manifest-path backend/Cargo.toml -p superhost --bin migrate",
+  "pnpm -C frontend --filter @superhost/admin auth:migrate",
+]
+
+[tasks."seed:local"]
+description = "Seed demo accounts (Better Auth) and the demo data into the local database"
+env = { DATABASE_URL = "{{ get_env(name='DATABASE_URL', default='postgres://postgres:postgres@localhost:5433/superhost') }}", DATABASE_URL_UNPOOLED = "{{ get_env(name='DATABASE_URL_UNPOOLED', default='postgres://postgres:postgres@localhost:5433/superhost') }}", BETTER_AUTH_URL = "{{ get_env(name='BETTER_AUTH_URL', default='http://localhost:3001') }}", APP_ENV = "{{ get_env(name='APP_ENV', default='development') }}" }
+run = [
+  "{{config_root}}/scripts/guard.sh local-db",
+  "pnpm -C frontend --filter @superhost/admin seed:auth",
+  "cargo run --locked --manifest-path backend/Cargo.toml -p superhost --bin seed",
+]
+
+# Formatting and lockfiles
+[tasks."fmt:backend"]
+description = "Format Rust (write)"
+dir = "{{config_root}}/backend"
+run = "cargo fmt --all"
+
+[tasks."fmt:frontend"]
+description = "Format the frontend (write)"
+dir = "{{config_root}}/frontend"
+run = "pnpm format:write"
+
+[tasks.fmt]
+description = "Format everything (write)"
+depends = ["fmt:backend", "fmt:frontend"]
+
+[tasks."lock:backend"]
+description = "Regenerate backend/Cargo.lock from scratch (only when a Rust pin changes)"
+dir = "{{config_root}}/backend"
+run = "cargo generate-lockfile"
+
+# Build cache (kache, TQ-08). Never runs `kache init`.
+[tasks."cache:doctor"]
+description = "Check that kache is active for this checkout (informational in scripts/ci.sh)"
+run = "kache doctor"
+
+[tasks."cache:stats"]
+description = "Show kache hits, time saved and disk use (mise run cache:stats -- --last-build for the latest build)"
+run = "kache stats"
+
+[tasks."cache:daemon"]
+description = "Start the kache daemon for this login session. KACHE_MAX_SIZE is enforced only while it runs. Idempotent; kache daemon install (a login service) is never run"
+run = "kache daemon start"
+
+[tasks."cache:stop"]
+description = "Stop the kache daemon. CI runs it as the last rust step, so the store is complete when the cache step saves it"
+run = "kache daemon stop"
+
+[tasks."cache:clean"]
+description = "Remove target/ dirs of deleted worktrees (kache asks first). The store stays under KACHE_MAX_SIZE only while the daemon runs (mise run cache:daemon); a full purge is kache clean --cache, deliberately not wired"
+run = "kache clean --orphans"
+
+# Task worktrees (TQ-10). Arguments pass through to scripts/worktree.sh.
+[tasks."wt:new"]
+description = "Create a task worktree from origin/main: mise run wt:new -- <type>/<scope>-<slug>"
+run = "scripts/worktree.sh new"
+
+[tasks."wt:rm"]
+description = "Remove a task worktree after merge: mise run wt:rm -- <branch|path> [--force]"
+run = "scripts/worktree.sh rm"
+
+[tasks."wt:ls"]
+description = "List the git worktrees"
+run = "scripts/worktree.sh ls"
+
+# ORCHESTRATOR ONLY (L5): agents never run these; each refuses unless SUPERHOST_ORCHESTRATOR=1.
+# Deploys run from the workspace the Vercel project builds (frontend/ or backend/), never from an app folder.
+# Project IDs are pinned here, so no .vercel/ link is needed.
+[tasks."deploy:api"]
+description = "ORCHESTRATOR ONLY (L5): deploy superhost-api from backend/, which must be linked (backend/.vercel/project.json)"
+dir = "{{config_root}}/backend"
+run = [
+  "{{config_root}}/scripts/guard.sh orchestrator",
+  "test -f .vercel/project.json || { echo 'refused: backend/ is not linked to Vercel (no .vercel/project.json)' >&2; exit 1; }",
+  "vercel deploy --prod --yes </dev/null",
+]
+
+[tasks."deploy:admin"]
+description = "ORCHESTRATOR ONLY (L5): deploy superhost-admin from frontend/ (Vercel project prj_REPLACE_ADMIN)"
+dir = "{{config_root}}/frontend"
+env = { VERCEL_ORG_ID = "team_REPLACE_ME", VERCEL_PROJECT_ID = "prj_REPLACE_ADMIN" }
+run = [
+  "{{config_root}}/scripts/guard.sh orchestrator",
+  "vercel deploy --prod --yes </dev/null",
+]
+
+[tasks."deploy:web"]
+description = "ORCHESTRATOR ONLY (L5): deploy superhost-web from frontend/ (Vercel project prj_REPLACE_WEB)"
+dir = "{{config_root}}/frontend"
+env = { VERCEL_ORG_ID = "team_REPLACE_ME", VERCEL_PROJECT_ID = "prj_REPLACE_WEB" }
+run = [
+  "{{config_root}}/scripts/guard.sh orchestrator",
+  "vercel deploy --prod --yes </dev/null",
+]
+
+[tasks."migrate:production"]
+description = "ORCHESTRATOR ONLY (L5): apply production migrations; needs DATABASE_URL_UNPOOLED exported by the orchestrator"
+run = [
+  "{{config_root}}/scripts/guard.sh orchestrator",
+  "cargo run --locked --manifest-path backend/Cargo.toml -p superhost --bin migrate",
+  "pnpm -C frontend --filter @superhost/admin auth:migrate",
+]

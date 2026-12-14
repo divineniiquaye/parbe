@@ -1,0 +1,32 @@
+{
+  "name": "@superhost/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@superhost/brand": "workspace:*",
+    "clsx": "2.1.1",
+    "libphonenumber-js": "catalog:",
+    "lucide-react": "catalog:",
+    "react-day-picker": "10.0.2",
+    "tailwind-merge": "3.7.1"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

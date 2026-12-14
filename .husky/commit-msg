@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# Commit-msg: commitlint checks Conventional Commits and the scope list in frontend/commitlint.config.mjs.
+# git may pass a relative message path, so resolve it before changing directory.
+set -e
+
+root="$(git rev-parse --show-toplevel)"
+case "$1" in
+  /*) msg="$1" ;;
+  *) msg="$root/$1" ;;
+esac
+
+cd "$root/frontend"
+pnpm exec commitlint --edit "$msg"

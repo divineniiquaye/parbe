@@ -1,0 +1,35 @@
+{
+  "name": "@superhost/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test features/*/*.test.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "catalog:",
+    "@superhost/auth": "workspace:*",
+    "@superhost/brand": "workspace:*",
+    "@superhost/ui": "workspace:*",
+    "@superhost/validation": "workspace:*",
+    "better-auth": "catalog:",
+    "lucide-react": "catalog:",
+    "motion": "14.14.0",
+    "next": "catalog:",
+    "pg": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
+    "server-only": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "tailwindcss": "catalog:"
+  }
+}

@@ -1,0 +1,24 @@
+[package]
+name = "superhost-connectors"
+description = "Provider adapters for Ebaar Homes: Plunk (email) and AppStract SMS. Speak the vendor wire format only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The workspace reqwest pin (rustls, json). No second HTTP client enters the lock.
+hmac.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# The stand-in server in the tests speaks raw HTTP over a tokio listener.
+tokio = { workspace = true, features = ["io-util"] }
+
+[lints]
+workspace = true

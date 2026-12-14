@@ -1,0 +1,179 @@
+# Continuous integration (AGENTS.md §9; docs/development-plan.md §3.3, §12; CONTRIBUTING.md, Review and merge).
+#
+# GitHub Actions bills this private repository's minutes, so the jobs split by when they run:
+#   - pull_request (opened, or marked ready for review; a draft does not run): the check and test jobs
+#     of frontend and backend, and commits. scripts/merge.sh merges only when the newest run for the exact head
+#     concluded success, so these jobs gate a merge.
+#   - push to main (a merge): the build jobs of frontend and backend. The pull request already ran the checks on
+#     the same tree.
+#   - workflow_dispatch: by hand, for the head of a branch after each push. On a branch it runs the pull
+#     request jobs; on main it runs every job.
+#       gh workflow run ci.yml --ref <branch>
+# The changes job skips a side the change does not touch: frontend runs for frontend/, backend for backend/ and scripts/guard.sh (test:backend runs it), and both
+# for mise.toml, scripts/ci.sh and ci.yml. A skipped job counts as success for the merge gate.
+# A new run for a branch cancels the run still in progress. A run on main never cancels another.
+#
+# frontend.yml and backend.yml are reusable workflows, called once per task (check, test, build). Each call runs one
+# group of scripts/ci.sh: js-<task> or rust-<task>. The rust jobs have a Postgres 17 service.
+# Every action is pinned by full commit SHA, with the tag in a comment. No repository secrets are used.
+name: ci
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
+# One run per branch. A new run for the same branch cancels the run still in progress; runs on main queue.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # Which side the run touches. The frontend jobs run only when frontend/ (or the CI wiring both sides share)
+  # changed; the backend jobs only when backend/ (or that shared wiring) changed. A docs-only change runs
+  # neither, only commits. The range is the pull request's merge-base..head, a branch's merge-base with main
+  # for a run by hand, and the pushed range for a merge to main. A run by hand on main, or a range git
+  # cannot read, runs both sides.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.diff.outputs.frontend }}
+      backend: ${{ steps.diff.outputs.backend }}
+    steps:
+      - name: Check out (full history for the diff range)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: List the changed paths
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          both() { echo "frontend=true" >> "$GITHUB_OUTPUT"; echo "backend=true" >> "$GITHUB_OUTPUT"; echo "both sides: $1"; exit 0; }
+          case "$EVENT_NAME" in
+            pull_request) base="$(git merge-base "$PR_BASE" "$PR_HEAD")" || both "no merge-base"; head="$PR_HEAD" ;;
+            push) base="$PUSH_BEFORE"; head="$SHA" ;;
+            *)
+              [ "$REF" = refs/heads/main ] && both "run by hand on main"
+              base="$(git merge-base origin/main HEAD)" || both "no merge-base"; head=HEAD ;;
+          esac
+          case "$base" in ""|0000000000000000000000000000000000000000) both "no base commit" ;; esac
+          files="$(git diff --name-only "$base" "$head")" || both "git cannot read $base..$head"
+          printf '%s\n' "$files"
+          shared='^(mise\.toml|scripts/ci\.sh|\.github/workflows/ci\.yml)$'
+          frontend=false; backend=false
+          if printf '%s\n' "$files" | grep -Eq "^frontend/|^\.github/workflows/frontend\.yml$|$shared"; then frontend=true; fi
+          if printf '%s\n' "$files" | grep -Eq "^backend/|^\.github/workflows/backend\.yml$|^scripts/guard\.sh$|$shared"; then backend=true; fi
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend backend=$backend"
+
+  frontend-check:
+    name: frontend check
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) }}
+    uses: ./.github/workflows/frontend.yml
+    with:
+      task: check
+
+  frontend-test:
+    name: frontend test
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) }}
+    uses: ./.github/workflows/frontend.yml
+    with:
+      task: test
+
+  frontend-build:
+    name: frontend build
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    uses: ./.github/workflows/frontend.yml
+    with:
+      task: build
+
+  backend-check:
+    name: backend check
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) }}
+    uses: ./.github/workflows/backend.yml
+    with:
+      task: check
+
+  backend-test:
+    name: backend test
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) }}
+    uses: ./.github/workflows/backend.yml
+    with:
+      task: test
+
+  backend-build:
+    name: backend build
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    uses: ./.github/workflows/backend.yml
+    with:
+      task: build
+
+  commits:
+    name: commits
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out (full history for the commit range)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up mise (node, pnpm)
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.7
+          install: true
+          install_args: node pnpm
+          cache: true
+
+      - name: Install frontend dependencies (commitlint is a devDependency)
+        run: mise run install
+
+      - name: Check every commit the branch adds to main
+        working-directory: frontend
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # A pull request checks its base..head. A run started by hand checks origin/main..HEAD.
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base="$BASE_SHA"
+            head="$HEAD_SHA"
+          else
+            base="$(git merge-base origin/main HEAD)"
+            head=HEAD
+          fi
+          pnpm exec commitlint --from "$base" --to "$head"
+
+      - name: Check the pull request title
+        if: github.event_name == 'pull_request'
+        working-directory: frontend
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint

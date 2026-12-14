@@ -1,0 +1,81 @@
+/*
+ * Ebaar Homes brand tokens (design-tokens.md §3, verbatim; package @superhost/brand).
+ * Imported after `@import "tailwindcss";` by each app.
+ */
+@theme {
+  /* Owner palette */
+  --color-terracotta: #bc805a; /* dominant brand: primary buttons, brand blocks, tentative bars, mark */
+  --color-sandy: #d4a47d; /* lighter accent: tags, positive status, range fill, mark on ink */
+  --color-sand: #c5ae8d; /* warm beige "textured" surfaces: photo placeholders, feature bands, checked-out bars */
+  --color-canvas: #e5d8bf; /* cream/ivory: page background (recessed under cards) */
+  --color-taupe: #887b6c; /* darker accent: icons, control borders on paper, dividers that must be seen */
+  --color-mortar: #a99c8b; /* warm grey: hairlines, table dividers, block hatching; secondary text on ink only */
+
+  /* Derived */
+  --color-ink: #2a1d15; /* espresso: headings, primary text, inverted sections, admin sidebar */
+  --color-umber: #3d2b20; /* hover on ink surfaces/buttons */
+  --color-slate: #4e3f33; /* walnut: body text on light surfaces */
+  --color-paper: #fbf7f0; /* card surface (warm white, never pure #fff) */
+  --color-mist: #f1e9db; /* linen: inputs, table header, weekend columns, nav pill track */
+  --color-clay: #7e4a2c; /* dark terracotta: links, focus ring, attention pills, primary hover */
+  --color-danger: #9b1c1c; /* destructive text/borders; fill only as small pills */
+
+  /* Fonts */
+  --font-display: var(--font-anton), "Anton", "Bebas Neue", "Barlow Condensed", Impact, sans-serif;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale (size / line-height / tracking) */
+  --text-caption: 12px;
+  --text-caption--line-height: 1.6;
+  --text-caption--letter-spacing: -0.03em;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 1.3;
+  --text-body-sm--letter-spacing: -0.011em;
+  --text-body: 16px;
+  --text-body--line-height: 1.25;
+  --text-subheading: 18px;
+  --text-subheading--line-height: 1.33;
+  --text-subheading-lg: 20px;
+  --text-subheading-lg--line-height: 1.2;
+  --text-heading-sm: 28px;
+  --text-heading-sm--line-height: 1.3;
+  --text-heading-sm--letter-spacing: -0.03em;
+  --text-heading: 40px;
+  --text-heading--line-height: 1.1;
+  --text-heading--letter-spacing: -0.02em;
+  --text-heading-lg: 48px;
+  --text-heading-lg--line-height: 0.9;
+  --text-heading-lg--letter-spacing: -0.03em;
+  --text-display: 80px;
+  --text-display--line-height: 0.9;
+  --text-display--letter-spacing: -0.03em;
+  --text-display-xl: 130px;
+  --text-display-xl--line-height: 0.9;
+  --text-display-xl--letter-spacing: -0.03em;
+
+  --font-weight-book: 450;
+
+  /* Radius */
+  --radius-btn: 8px; /* filled buttons */
+  --radius-btn-sm: 4px; /* ghost buttons, inputs */
+  --radius-card: 32px; /* standard / inverted cards */
+  --radius-card-sm: 24px; /* dense cards, admin panels */
+  --radius-card-lg: 64px; /* large cards, top-arc */
+  --radius-pill: 48px; /* nav pill */
+  --radius-tag: 64px; /* tags, status pills */
+
+  /* Layout (design-tokens.md §3, §7.1) */
+  --container-page: 1200px; /* website */
+  --container-admin: 1680px; /* admin content max */
+  --container-form: 960px; /* admin single forms */
+  --breakpoint-3xl: 1920px;
+  --spacing-section: 80px;
+  --spacing-card: 24px;
+
+  /* Motion */
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
+}

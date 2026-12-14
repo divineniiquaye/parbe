@@ -7,7 +7,7 @@ virtualStoreType: project
 
 # Versions shared by two or more workspace packages. A single-use dependency pins its exact version in its own package.json.
 catalog:
-  "@hookform/resolvers": 7.0.9
+  "@hookform/resolvers": 7.0.10
   "@tailwindcss/postcss": 4.3.5
   "@types/node": 26.6.11
   "@types/pg": 8.23.1

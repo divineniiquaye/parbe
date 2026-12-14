@@ -1,8 +1,10 @@
 pub mod error;
 pub mod logging;
+pub mod rate_limit;
 pub mod request_log;
 pub mod settings;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{
@@ -10,10 +12,11 @@ use axum::{
     body::Body,
     extract::State,
     http::{HeaderName, Method, Request, StatusCode, header},
-    middleware::from_fn,
+    middleware::{from_fn, from_fn_with_state},
     routing::get,
 };
 use parbe::state::AppState;
+use rate_limit::{Limiter, enforce};
 use serde_json::{Value, json};
 use tower_http::{
     catch_panic::CatchPanicLayer,
@@ -29,12 +32,15 @@ pub const HEALTH_DB_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub fn build_app(state: AppState, settings: &Settings) -> Router {
     let commit = settings.commit.clone();
+    // The limit covers the API routes only. `/health` stays open so the platform can probe the instance.
+    let limiter = Arc::new(Limiter::new(settings.rate_limit.clone()));
+    let api = parbe::router().layer(from_fn_with_state(limiter, enforce));
     let app = Router::new()
         .route(
             "/health",
             get(move |state: State<AppState>| health(state, commit.clone())),
         )
-        .nest("/v1", parbe::router())
+        .nest("/v1", api)
         .with_state(state);
     with_layers(app, settings)
 }

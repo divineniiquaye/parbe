@@ -8,6 +8,10 @@
 //! The client is the peer address. Behind a proxy that sets `X-Forwarded-For`, set `API_TRUST_PROXY=1`; the first
 //! address in that header is then the client. Only enable it when the proxy overwrites the header, or a caller can
 //! pick its own key and escape the limit.
+//!
+//! At most `MAX_TRACKED_CLIENTS` clients are tracked. When the table is full, idle clients are swept out, at most
+//! once per window so a flood of new addresses cannot make every request scan the table. A new client that arrives
+//! while the table is still full is refused until the next sweep; clients already tracked keep their counts.
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, SocketAddr};
@@ -27,7 +31,7 @@ use parbe_domain::ApiError;
 pub const DEFAULT_REQUESTS: u32 = 120;
 /// The window length, in seconds, when `API_RATE_LIMIT_WINDOW_SECONDS` is unset.
 pub const DEFAULT_WINDOW_SECONDS: u64 = 60;
-/// Above this many tracked clients, idle clients are dropped so memory stays bounded.
+/// The most clients tracked at once, so memory stays bounded.
 const MAX_TRACKED_CLIENTS: usize = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,14 +65,27 @@ pub enum Decision {
 #[derive(Debug)]
 pub struct Limiter {
     config: RateLimitConfig,
-    hits: Mutex<HashMap<String, VecDeque<Instant>>>,
+    capacity: usize,
+    state: Mutex<Clients>,
+}
+
+#[derive(Debug, Default)]
+struct Clients {
+    hits: HashMap<String, VecDeque<Instant>>,
+    /// Idle clients are not swept again before this instant.
+    next_sweep: Option<Instant>,
 }
 
 impl Limiter {
     pub fn new(config: RateLimitConfig) -> Self {
+        Self::with_capacity(config, MAX_TRACKED_CLIENTS)
+    }
+
+    fn with_capacity(config: RateLimitConfig, capacity: usize) -> Self {
         Self {
             config,
-            hits: Mutex::new(HashMap::new()),
+            capacity,
+            state: Mutex::new(Clients::default()),
         }
     }
 
@@ -83,14 +100,24 @@ impl Limiter {
         }
         let window = self.config.window;
         let limit = self.config.requests as usize;
-        let mut hits = self.hits.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let Clients { hits, next_sweep } = &mut *state;
 
-        if !hits.contains_key(key) && hits.len() >= MAX_TRACKED_CLIENTS {
-            hits.retain(|_, queue| {
-                queue
-                    .back()
-                    .is_some_and(|last| now.saturating_duration_since(*last) < window)
-            });
+        if !hits.contains_key(key) && hits.len() >= self.capacity {
+            if next_sweep.is_none_or(|at| now >= at) {
+                hits.retain(|_, queue| {
+                    queue
+                        .back()
+                        .is_some_and(|last| now.saturating_duration_since(*last) < window)
+                });
+                *next_sweep = Some(now + window);
+            }
+            if hits.len() >= self.capacity {
+                let at = next_sweep.unwrap_or(now + window);
+                return Decision::Limited {
+                    retry_after: at.saturating_duration_since(now),
+                };
+            }
         }
 
         let queue = hits.entry(key.to_owned()).or_default();
@@ -148,11 +175,22 @@ pub async fn enforce(
 
 fn refused(retry_after: Duration) -> Response {
     let mut response = envelope_response(&ApiError::rate_limited());
-    let seconds = retry_after.as_secs().max(1);
+    let seconds = retry_after_seconds(retry_after);
     if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
         response.headers_mut().insert(header::RETRY_AFTER, value);
     }
     response
+}
+
+/// Whole seconds for `Retry-After`, rounded up so a client that waits that long is not refused again, and at least 1.
+fn retry_after_seconds(retry_after: Duration) -> u64 {
+    let whole = retry_after.as_secs();
+    let rounded = if retry_after.subsec_nanos() > 0 {
+        whole.saturating_add(1)
+    } else {
+        whole
+    };
+    rounded.max(1)
 }
 
 #[cfg(test)]
@@ -247,6 +285,63 @@ mod tests {
         let peer = Some("10.0.0.9".parse().expect("ip"));
         assert_eq!(client_key(&headers, peer, true), "10.0.0.9");
         assert_eq!(client_key(&HeaderMap::new(), None, true), "unknown");
+    }
+
+    fn small(requests: u32, window_secs: u64, capacity: usize) -> Limiter {
+        Limiter::with_capacity(
+            RateLimitConfig {
+                requests,
+                window: Duration::from_secs(window_secs),
+                trust_proxy: false,
+            },
+            capacity,
+        )
+    }
+
+    #[test]
+    fn a_full_table_refuses_new_clients_and_keeps_counting_the_tracked_ones() {
+        let l = small(2, 60, 2);
+        let t0 = Instant::now();
+        assert_eq!(l.check("a", t0), Decision::Allowed);
+        assert_eq!(l.check("b", t0), Decision::Allowed);
+
+        let t1 = t0 + Duration::from_secs(10);
+        assert!(matches!(l.check("c", t1), Decision::Limited { .. }));
+        // "a" was not reset by the sweep: its first hit still counts.
+        assert_eq!(l.check("a", t1), Decision::Allowed);
+        assert!(matches!(l.check("a", t1), Decision::Limited { .. }));
+    }
+
+    #[test]
+    fn idle_clients_are_swept_at_most_once_per_window() {
+        let l = small(5, 60, 1);
+        let t0 = Instant::now();
+        assert_eq!(l.check("a", t0), Decision::Allowed);
+
+        // The table is full and "a" is active, so the sweep frees nothing and the next is a window away.
+        let t1 = t0 + Duration::from_secs(30);
+        assert_eq!(
+            l.check("b", t1),
+            Decision::Limited {
+                retry_after: Duration::from_secs(60)
+            }
+        );
+
+        // "a" is idle by now, but no sweep runs before the window has passed.
+        let t2 = t0 + Duration::from_secs(70);
+        assert!(matches!(l.check("c", t2), Decision::Limited { .. }));
+
+        let t3 = t1 + Duration::from_secs(60);
+        assert_eq!(l.check("c", t3), Decision::Allowed);
+    }
+
+    #[test]
+    fn retry_after_seconds_round_up_and_are_at_least_one() {
+        assert_eq!(retry_after_seconds(Duration::ZERO), 1);
+        assert_eq!(retry_after_seconds(Duration::from_millis(1)), 1);
+        assert_eq!(retry_after_seconds(Duration::from_millis(1_500)), 2);
+        assert_eq!(retry_after_seconds(Duration::from_secs(45)), 45);
+        assert_eq!(retry_after_seconds(Duration::from_millis(44_001)), 45);
     }
 
     fn app(limiter: Arc<Limiter>) -> Router {

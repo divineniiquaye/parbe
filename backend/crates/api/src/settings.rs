@@ -1,4 +1,7 @@
 use std::env;
+use std::time::Duration;
+
+use crate::rate_limit::{DEFAULT_REQUESTS, DEFAULT_WINDOW_SECONDS, RateLimitConfig};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -7,6 +10,8 @@ pub struct Settings {
     pub cors_origins: Vec<String>,
     /// `VERCEL_GIT_COMMIT_SHA` when the platform sets it (`/health` `commit`); not a secret.
     pub commit: Option<String>,
+    /// The per-client limit on `/v1`: `API_RATE_LIMIT_REQUESTS`, `API_RATE_LIMIT_WINDOW_SECONDS`, `API_TRUST_PROXY`.
+    pub rate_limit: RateLimitConfig,
 }
 
 impl Settings {
@@ -36,6 +41,19 @@ impl Settings {
                 })
                 .unwrap_or_default(),
             commit: non_empty("VERCEL_GIT_COMMIT_SHA"),
+            rate_limit: RateLimitConfig {
+                // A value that does not parse keeps the default: a typo must not turn the limit off.
+                requests: non_empty("API_RATE_LIMIT_REQUESTS")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(DEFAULT_REQUESTS),
+                window: Duration::from_secs(
+                    non_empty("API_RATE_LIMIT_WINDOW_SECONDS")
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .filter(|secs| *secs > 0)
+                        .unwrap_or(DEFAULT_WINDOW_SECONDS),
+                ),
+                trust_proxy: matches!(non_empty("API_TRUST_PROXY").as_deref(), Some("1" | "true")),
+            },
         }
     }
 }
@@ -76,5 +94,47 @@ mod tests {
         });
         assert_eq!(s.port, 80);
         assert_eq!(s.cors_origins, vec!["https://a.test", "https://b.test"]);
+    }
+
+    #[test]
+    fn the_rate_limit_defaults_to_120_a_minute_without_trusting_a_proxy() {
+        let s = Settings::from_lookup(|_| None);
+        assert_eq!(s.rate_limit, RateLimitConfig::default());
+        assert_eq!(s.rate_limit.requests, 120);
+        assert_eq!(s.rate_limit.window, Duration::from_secs(60));
+        assert!(!s.rate_limit.trust_proxy);
+    }
+
+    #[test]
+    fn reads_the_rate_limit_and_the_proxy_switch() {
+        let s = Settings::from_lookup(|k| match k {
+            "API_RATE_LIMIT_REQUESTS" => Some("30".into()),
+            "API_RATE_LIMIT_WINDOW_SECONDS" => Some("10".into()),
+            "API_TRUST_PROXY" => Some("1".into()),
+            _ => None,
+        });
+        assert_eq!(s.rate_limit.requests, 30);
+        assert_eq!(s.rate_limit.window, Duration::from_secs(10));
+        assert!(s.rate_limit.trust_proxy);
+    }
+
+    #[test]
+    fn a_malformed_rate_limit_keeps_the_default_instead_of_turning_it_off() {
+        let s = Settings::from_lookup(|k| match k {
+            "API_RATE_LIMIT_REQUESTS" => Some("lots".into()),
+            "API_RATE_LIMIT_WINDOW_SECONDS" => Some("0".into()),
+            _ => None,
+        });
+        assert_eq!(s.rate_limit.requests, DEFAULT_REQUESTS);
+        assert_eq!(
+            s.rate_limit.window,
+            Duration::from_secs(DEFAULT_WINDOW_SECONDS)
+        );
+    }
+
+    #[test]
+    fn zero_requests_is_the_explicit_way_to_turn_the_limit_off() {
+        let s = Settings::from_lookup(|k| (k == "API_RATE_LIMIT_REQUESTS").then(|| "0".into()));
+        assert_eq!(s.rate_limit.requests, 0);
     }
 }

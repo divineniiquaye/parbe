@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::process::ExitCode;
 
 use parbe::config::Config;
@@ -22,9 +23,13 @@ async fn main() -> ExitCode {
 
     let state = AppState::from_config(&config);
     let app = build_app(state, &settings);
-    if let Err(err) = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await
+    // Connect info carries the peer address the rate limiter counts per client.
+    if let Err(err) = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await
     {
         tracing::error!(error = %err, "server error");
         return ExitCode::FAILURE;

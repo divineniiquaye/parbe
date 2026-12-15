@@ -6,6 +6,7 @@ export const API_ERROR_CODES = [
   "CONFLICT",
   "BUSINESS_RULE",
   "UPSTREAM_ERROR",
+  "RATE_LIMITED",
   "INTERNAL_ERROR",
 ] as const;
 

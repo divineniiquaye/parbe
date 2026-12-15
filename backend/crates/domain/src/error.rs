@@ -11,6 +11,7 @@ pub mod code {
     pub const CONFLICT: &str = "CONFLICT";
     pub const BUSINESS_RULE: &str = "BUSINESS_RULE";
     pub const UPSTREAM_ERROR: &str = "UPSTREAM_ERROR";
+    pub const RATE_LIMITED: &str = "RATE_LIMITED";
     pub const INTERNAL_ERROR: &str = "INTERNAL_ERROR";
 }
 
@@ -68,6 +69,14 @@ impl ApiError {
 
     pub fn upstream(message: impl Into<String>) -> Self {
         Self::new(502, code::UPSTREAM_ERROR, message)
+    }
+
+    pub fn rate_limited() -> Self {
+        Self::new(
+            429,
+            code::RATE_LIMITED,
+            "Too many requests. Wait a moment and try again.",
+        )
     }
 
     pub fn internal() -> Self {

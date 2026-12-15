@@ -42,7 +42,7 @@ gitignored, and fill it in. Never commit a real value, and never commit a `.env*
 
 | File | Read by | Holds |
 | --- | --- | --- |
-| `backend/.env.example` | the API and the `migrate`/`seed` binaries | `APP_ENV`, `PORT`, `RUST_LOG`, `API_CORS_ORIGINS`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_JWKS_URL`, `BETTER_AUTH_ISSUER`, `BETTER_AUTH_AUDIENCE`, `WEB_URL`, `ADMIN_URL` |
+| `backend/.env.example` | the API and the `migrate`/`seed` binaries | `APP_ENV`, `PORT`, `RUST_LOG`, `API_CORS_ORIGINS`, `API_RATE_LIMIT_REQUESTS`, `API_RATE_LIMIT_WINDOW_SECONDS`, `API_TRUST_PROXY`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_JWKS_URL`, `BETTER_AUTH_ISSUER`, `BETTER_AUTH_AUDIENCE`, `WEB_URL`, `ADMIN_URL` |
 | `frontend/apps/admin/.env.example` | the admin app | database URLs, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PARBE_API_URL`, `APP_ENV`, `WEB_ORIGINS`, `AUTH_PROXY_TOKEN`, `AUTH_COOKIE_DOMAIN` |
 | `frontend/apps/web/.env.example` | the public site | the same auth settings as the admin app, for its proxy |
 

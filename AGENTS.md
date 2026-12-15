@@ -47,6 +47,10 @@ These are the rules reviewers check first. [docs/architecture.md](docs/architect
 8. **The browser never calls the Rust API.** Server code calls it with a token obtained on the server.
 9. **Shared UI** comes from `packages/ui`, with tokens from `packages/brand`. Do not hard-code colours or
    spacing in a feature. Every visual choice follows [DESIGN.md](DESIGN.md).
+10. **Comments explain why, not what.** Add a comment only when the code cannot say it: a reason, a constraint,
+    a consequence that is easy to miss, or a link to a rule or an issue. Do not restate what the code does,
+    narrate a change ("added", "now", "fixed"), leave code commented out, or write a doc comment that repeats a
+    name. When code changes, update or remove the comments it makes wrong.
 
 ## 4. Things you must not do
 

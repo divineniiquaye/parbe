@@ -7,6 +7,7 @@ use crate::auth::{HttpJwks, JwtVerifier, TokenVerifier};
 use crate::config::Config;
 use crate::db;
 use crate::error::AppError;
+use crate::rate_limit::{Limiter, RateLimitConfig};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -16,6 +17,8 @@ pub struct AppState {
     pub app_env: String,
     pub admin_url: Option<String>,
     pub web_url: Option<String>,
+    /// Counts requests per organization, after membership is checked. `None` leaves organizations unlimited.
+    pub org_limiter: Option<Arc<Limiter>>,
 }
 
 impl AppState {
@@ -28,6 +31,7 @@ impl AppState {
             app_env: "production".to_owned(),
             admin_url: None,
             web_url: None,
+            org_limiter: None,
         }
     }
 
@@ -40,6 +44,14 @@ impl AppState {
     #[must_use]
     pub fn with_admin_url(mut self, admin_url: Option<&str>) -> Self {
         self.admin_url = admin_url.map(str::to_owned);
+        self
+    }
+
+    /// Limits organizations by `config.org_requests` in `config.window`. A limit of `0` leaves them unlimited.
+    #[must_use]
+    pub fn with_org_limit(mut self, config: &RateLimitConfig) -> Self {
+        self.org_limiter =
+            (config.org_requests > 0).then(|| Arc::new(Limiter::new(config.for_orgs())));
         self
     }
 
@@ -87,6 +99,7 @@ impl AppState {
             app_env: config.app_env.clone(),
             admin_url: config.admin_url.clone(),
             web_url: config.web_url.clone(),
+            org_limiter: None,
         }
     }
 

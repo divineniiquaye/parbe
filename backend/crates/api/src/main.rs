@@ -23,7 +23,7 @@ async fn main() -> ExitCode {
 
     let state = AppState::from_config(&config);
     let app = build_app(state, &settings);
-    // Connect info carries the peer address the rate limiter counts per client.
+    // Connect info carries the peer address the rate limiter counts for requests with no verified token.
     if let Err(err) = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

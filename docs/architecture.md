@@ -86,10 +86,17 @@ order, outermost first:
    organization. Headers, cookies, query strings and the raw path are never logged.
 3. Panic catch: a panic becomes a generic `500`.
 4. CORS, from `API_CORS_ORIGINS`.
-5. Rate limit, on `/v1` only: a sliding window per client, from `API_RATE_LIMIT_REQUESTS` and
-   `API_RATE_LIMIT_WINDOW_SECONDS`. The client is the peer address, or the first `X-Forwarded-For` address when
-   `API_TRUST_PROXY=1`. A refused request gets `429 RATE_LIMITED` with a `Retry-After` header. The counters are
-   per instance (`backend/crates/api/src/rate_limit.rs`); Better Auth keeps its own sign-in limits in the database.
+5. Rate limit, on `/v1` only: a sliding window, from `API_RATE_LIMIT_REQUESTS` and
+   `API_RATE_LIMIT_WINDOW_SECONDS`. A request whose bearer token verifies is counted against its person (the token's
+   subject), and its address is not counted, so people behind one proxy do not share a limit. Any other request
+   is counted against its client: the peer address, or the first `X-Forwarded-For` address when `API_TRUST_PROXY=1`.
+   Verification here makes no database call; the handler verifies again. A refused request gets `429 RATE_LIMITED`
+   with a `Retry-After` header. The counters are per instance (`backend/crates/api/src/rate_limit.rs`); Better Auth
+   keeps its own sign-in limits in the database.
+6. Organization limit, inside the `Actor` extractor and not a middleware: the `X-Org-Id` organization is counted
+   against `API_RATE_LIMIT_ORG_REQUESTS` only after the membership check, so a caller who is not a member cannot spend
+   another organization's allowance. Refusals carry the same `429` and `Retry-After`. The limiter is
+   `backend/crates/parbe/src/rate_limit.rs`.
 
 A feature lives in `backend/crates/parbe/src/features/<name>/`:
 
@@ -116,7 +123,7 @@ Success returns the resource as JSON. Failure returns one envelope:
 | 404 | `NOT_FOUND` | Not found, or belongs to another organization. |
 | 409 | `CONFLICT` | Already exists, or already pending. |
 | 422 | `BUSINESS_RULE` | A named rule was broken, such as `last_owner`. |
-| 429 | `RATE_LIMITED` | This client is over its request limit. `Retry-After` gives the seconds to wait. |
+| 429 | `RATE_LIMITED` | This person, client address or organization is over its request limit. `Retry-After` gives the seconds to wait. |
 | 502 | `UPSTREAM_ERROR` | A dependency failed. |
 | 500 | `INTERNAL_ERROR` | Anything else. The message is generic; the detail is logged server-side. |
 

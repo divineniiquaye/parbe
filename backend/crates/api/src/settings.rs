@@ -1,7 +1,9 @@
 use std::env;
 use std::time::Duration;
 
-use crate::rate_limit::{DEFAULT_REQUESTS, DEFAULT_WINDOW_SECONDS, RateLimitConfig};
+use crate::rate_limit::{
+    DEFAULT_ORG_REQUESTS, DEFAULT_REQUESTS, DEFAULT_WINDOW_SECONDS, RateLimitConfig,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -10,7 +12,8 @@ pub struct Settings {
     pub cors_origins: Vec<String>,
     /// `VERCEL_GIT_COMMIT_SHA` when the platform sets it (`/health` `commit`); not a secret.
     pub commit: Option<String>,
-    /// The per-client limit on `/v1`: `API_RATE_LIMIT_REQUESTS`, `API_RATE_LIMIT_WINDOW_SECONDS`, `API_TRUST_PROXY`.
+    /// The `/v1` limits: `API_RATE_LIMIT_REQUESTS` (per person, or per address without a token),
+    /// `API_RATE_LIMIT_ORG_REQUESTS` (per organization), `API_RATE_LIMIT_WINDOW_SECONDS`, `API_TRUST_PROXY`.
     pub rate_limit: RateLimitConfig,
 }
 
@@ -46,6 +49,9 @@ impl Settings {
                 requests: non_empty("API_RATE_LIMIT_REQUESTS")
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(DEFAULT_REQUESTS),
+                org_requests: non_empty("API_RATE_LIMIT_ORG_REQUESTS")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(DEFAULT_ORG_REQUESTS),
                 window: Duration::from_secs(
                     non_empty("API_RATE_LIMIT_WINDOW_SECONDS")
                         .and_then(|v| v.parse::<u64>().ok())
@@ -97,10 +103,11 @@ mod tests {
     }
 
     #[test]
-    fn the_rate_limit_defaults_to_120_a_minute_without_trusting_a_proxy() {
+    fn the_rate_limits_default_to_120_per_person_and_600_per_org_without_a_proxy() {
         let s = Settings::from_lookup(|_| None);
         assert_eq!(s.rate_limit, RateLimitConfig::default());
         assert_eq!(s.rate_limit.requests, 120);
+        assert_eq!(s.rate_limit.org_requests, 600);
         assert_eq!(s.rate_limit.window, Duration::from_secs(60));
         assert!(!s.rate_limit.trust_proxy);
     }
@@ -109,11 +116,13 @@ mod tests {
     fn reads_the_rate_limit_and_the_proxy_switch() {
         let s = Settings::from_lookup(|k| match k {
             "API_RATE_LIMIT_REQUESTS" => Some("30".into()),
+            "API_RATE_LIMIT_ORG_REQUESTS" => Some("300".into()),
             "API_RATE_LIMIT_WINDOW_SECONDS" => Some("10".into()),
             "API_TRUST_PROXY" => Some("1".into()),
             _ => None,
         });
         assert_eq!(s.rate_limit.requests, 30);
+        assert_eq!(s.rate_limit.org_requests, 300);
         assert_eq!(s.rate_limit.window, Duration::from_secs(10));
         assert!(s.rate_limit.trust_proxy);
     }
@@ -122,10 +131,12 @@ mod tests {
     fn a_malformed_rate_limit_keeps_the_default_instead_of_turning_it_off() {
         let s = Settings::from_lookup(|k| match k {
             "API_RATE_LIMIT_REQUESTS" => Some("lots".into()),
+            "API_RATE_LIMIT_ORG_REQUESTS" => Some("many".into()),
             "API_RATE_LIMIT_WINDOW_SECONDS" => Some("0".into()),
             _ => None,
         });
         assert_eq!(s.rate_limit.requests, DEFAULT_REQUESTS);
+        assert_eq!(s.rate_limit.org_requests, DEFAULT_ORG_REQUESTS);
         assert_eq!(
             s.rate_limit.window,
             Duration::from_secs(DEFAULT_WINDOW_SECONDS)
@@ -134,7 +145,12 @@ mod tests {
 
     #[test]
     fn zero_requests_is_the_explicit_way_to_turn_the_limit_off() {
-        let s = Settings::from_lookup(|k| (k == "API_RATE_LIMIT_REQUESTS").then(|| "0".into()));
+        let s = Settings::from_lookup(|k| match k {
+            "API_RATE_LIMIT_REQUESTS" => Some("0".into()),
+            "API_RATE_LIMIT_ORG_REQUESTS" => Some("0".into()),
+            _ => None,
+        });
         assert_eq!(s.rate_limit.requests, 0);
+        assert_eq!(s.rate_limit.org_requests, 0);
     }
 }

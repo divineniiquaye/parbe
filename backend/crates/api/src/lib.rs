@@ -15,8 +15,9 @@ use axum::{
     middleware::{from_fn, from_fn_with_state},
     routing::get,
 };
+use parbe::rate_limit::Limiter;
 use parbe::state::AppState;
-use rate_limit::{Limiter, enforce};
+use rate_limit::{Gate, enforce};
 use serde_json::{Value, json};
 use tower_http::{
     catch_panic::CatchPanicLayer,
@@ -32,9 +33,13 @@ pub const HEALTH_DB_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub fn build_app(state: AppState, settings: &Settings) -> Router {
     let commit = settings.commit.clone();
-    // The limit covers the API routes only. `/health` stays open so the platform can probe the instance.
-    let limiter = Arc::new(Limiter::new(settings.rate_limit.clone()));
-    let api = parbe::router().layer(from_fn_with_state(limiter, enforce));
+    let state = state.with_org_limit(&settings.rate_limit);
+    // The limits cover the API routes only. `/health` stays open so the platform can probe the instance.
+    let gate = Gate {
+        limiter: Arc::new(Limiter::new(settings.rate_limit.clone())),
+        state: state.clone(),
+    };
+    let api = parbe::router().layer(from_fn_with_state(gate, enforce));
     let app = Router::new()
         .route(
             "/health",

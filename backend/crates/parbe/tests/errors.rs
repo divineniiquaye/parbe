@@ -15,7 +15,7 @@ use uuid::Uuid;
 fn api_error(err: AppError) -> ApiError {
     match err {
         AppError::Api(api) => api,
-        AppError::Internal(detail) => panic!("expected an API error, got internal: {detail}"),
+        other => panic!("expected an API error, got {other}"),
     }
 }
 

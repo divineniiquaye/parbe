@@ -15,7 +15,7 @@
     "@parbe/brand": "workspace:*",
     "clsx": "2.1.1",
     "lucide-react": "catalog:",
-    "tailwind-merge": "3.7.1"
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@types/react": "catalog:",

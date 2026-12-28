@@ -33,7 +33,7 @@
     "@types/pg": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "auth": "1.7.29",
+    "auth": "1.7.30",
     "tailwindcss": "catalog:"
   }
 }
